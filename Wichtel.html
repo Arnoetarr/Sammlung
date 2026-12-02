@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flucht aus der Wichtelwerkstatt</title>
+<style>
+:root{--bg1:#2b0f1e;--bg2:#5a1a2c;--red:#d62f3a;--green:#1f8a4c;--gold:#ffd36e;--cream:#fff8ec;--ink:#1b1b1b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--cream);background:radial-gradient(ellipse at top,var(--bg2),var(--bg1));overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.screen{position:fixed;inset:0;display:none;z-index:1;flex-direction:column;align-items:center;justify-content:center;padding:2vh 2vw}
+.screen.active{display:flex}
+h1{font-size:clamp(26px,4.5vw,52px);margin:.2em 0 .4em;text-align:center;text-shadow:0 4px 0 rgba(0,0,0,.3)}
+h2{margin:.2em 0 .5em;font-size:clamp(22px,3vw,34px)}
+.card{background:rgba(255,248,236,.97);color:var(--ink);border-radius:22px;padding:20px 30px;max-width:900px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:clamp(16px,1.9vw,21px);max-height:82vh;overflow:auto;text-align:center}
+.card ul{text-align:left;padding-left:1.2em;margin:.4em 0 .8em}
+.card li{margin:.25em 0}
+button{font:inherit;cursor:pointer;border:none;border-radius:14px;padding:12px 22px;font-size:20px;font-weight:bold;background:var(--red);color:#fff;box-shadow:0 5px 0 #8e1d25}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #8e1d25}
+button:disabled{opacity:.35;cursor:default}
+button.alt{background:#2a6f97;box-shadow:0 5px 0 #18445e}
+button.sel{background:var(--green);box-shadow:0 5px 0 #11552e}
+button.gold{background:var(--gold);color:var(--ink);box-shadow:0 5px 0 #b38a1e}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.namerow{display:flex;align-items:center;gap:10px;margin:8px auto;max-width:420px}
+.namerow input{flex:1;font:inherit;font-size:20px;padding:8px 12px;border-radius:10px;border:3px solid #2a6f97;min-width:0}
+kbd{display:inline-block;background:#fff;color:#222;border-radius:6px;padding:0 7px;font-family:inherit;font-weight:bold;box-shadow:0 2px 0 #999;border:1px solid #ccc;font-size:.8em}
+
+/* Kopfleiste */
+#play{justify-content:flex-start;padding:1.5vh 2vw}
+.topbar{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:1100px;gap:12px;margin-bottom:1.5vh}
+#timer{font-size:clamp(24px,4vw,44px);font-weight:bold;background:rgba(0,0,0,.35);padding:4px 18px;border-radius:12px;min-width:120px;text-align:center}
+#timer.hurry{color:#ff7b7b;animation:pulse .5s infinite alternate}
+#timer.hit{animation:shake .4s}
+@keyframes pulse{to{transform:scale(1.08)}}
+.codebar{display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.35);padding:6px 12px;border-radius:12px;font-size:clamp(14px,1.6vw,18px)}
+.slot{width:clamp(38px,5vw,54px);height:clamp(38px,5vw,54px);border:3px dashed rgba(255,255,255,.5);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:clamp(22px,3vw,34px);background:rgba(255,255,255,.08)}
+.slot.full{border-style:solid;border-color:var(--gold);background:rgba(255,211,110,.15);animation:pop .4s}
+.slot.snowed{border-color:#fff;background:#fff;color:#9cc}
+.small{font-size:16px;padding:8px 14px}
+#stage{width:100%;max-width:1000px;flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.turn{display:inline-block;background:var(--green);color:#fff;border-radius:999px;padding:4px 16px;font-weight:bold;margin-bottom:8px;font-size:.95em}
+.story{margin:.3em 0 .8em}
+.hintbox{min-height:1.4em;color:#2a6f97;font-weight:bold;margin-top:10px}
+
+/* Wortsalat */
+.wslots,.tiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.ws{width:clamp(34px,5vw,56px);height:clamp(42px,6vw,64px);border-bottom:4px solid #2a6f97;font-size:clamp(24px,3.6vw,40px);font-weight:bold;display:flex;align-items:center;justify-content:center}
+.tile{width:clamp(40px,5.4vw,62px);height:clamp(44px,6vw,66px);font-size:clamp(22px,3.4vw,38px);padding:0;background:#b5651d;box-shadow:0 5px 0 #6e3a0e}
+.tile.used{visibility:hidden}
+.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* Muster / Optionen */
+.lights{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;font-size:clamp(30px,5vw,58px);margin:10px 0;position:relative;padding-top:18px}
+.lights::before{content:"";position:absolute;left:4%;right:4%;top:6px;height:4px;background:#2d5a27;border-radius:4px}
+.lights span{animation:blink 1.2s infinite alternate}
+.lights span:nth-child(odd){animation-delay:.6s}
+.lights .q{color:#d62f3a;font-weight:bold;animation:pulse .6s infinite alternate}
+.lights .unit{background:rgba(42,111,151,.2);border-radius:10px}
+@keyframes blink{from{filter:brightness(1)}to{filter:brightness(1.35) drop-shadow(0 0 6px #ffd36e)}}
+.opts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.opt{font-size:clamp(30px,4.6vw,52px);padding:8px 20px;background:#2a6f97;box-shadow:0 5px 0 #18445e;position:relative}
+.opt kbd{position:absolute;top:-8px;left:-8px;font-size:14px}
+
+/* Wichtel */
+.suspects{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.sus{background:#f3e6d3;color:var(--ink);box-shadow:0 5px 0 #b9a284;padding:6px 6px 8px;width:clamp(110px,17vw,170px);position:relative}
+.sus svg{width:100%;height:auto;display:block}
+.sus .nm{font-size:18px}
+.sus kbd{position:absolute;top:-8px;left:-8px;font-size:14px}
+.sus.out{opacity:.25}
+.clues{display:inline-block;text-align:left;background:#fff3c4;border:2px dashed #c9a227;border-radius:12px;padding:8px 18px;margin:4px 0}
+.clues div{margin:.2em 0}
+
+/* Gedächtnis */
+.sack{display:grid;grid-template-columns:repeat(3,auto);gap:10px 24px;justify-content:center;font-size:clamp(40px,6vw,70px);margin:10px 0}
+.bar{height:12px;background:#ddd;border-radius:6px;overflow:hidden;max-width:400px;margin:8px auto}
+.bar div{height:100%;background:var(--green);width:100%}
+
+/* Tor */
+.gate{font-size:clamp(60px,10vw,110px);line-height:1}
+.gslots{display:flex;gap:10px;justify-content:center;margin:12px 0}
+.gslots .slot{border-color:#2a6f97;background:#eef5fa;width:clamp(50px,7vw,70px);height:clamp(50px,7vw,70px);font-size:clamp(30px,4.4vw,46px)}
+.symbtns{display:grid;grid-template-columns:repeat(4,auto);gap:10px;justify-content:center}
+.symbtns button{font-size:clamp(28px,4vw,44px);padding:6px 18px;background:#b5651d;box-shadow:0 5px 0 #6e3a0e}
+
+#toast{position:fixed;left:50%;top:14vh;transform:translateX(-50%);background:#fff;color:var(--ink);font-weight:bold;font-size:clamp(18px,2.4vw,26px);padding:10px 24px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.4);z-index:10;display:none;text-align:center;max-width:90vw}
+#toast.show{display:block;animation:pop .3s}
+.big{font-size:clamp(60px,10vw,120px)}
+.diploma{border:6px double #c9a227;border-radius:14px;padding:12px 20px;margin:12px auto;max-width:560px;background:#fffdf5}
+.diploma div{margin:.3em 0}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:3}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<canvas id="confetti"></canvas>
+
+<section id="setup" class="screen active">
+  <h1>🔒 Flucht aus der Wichtelwerkstatt 🧝</h1>
+  <div class="card">
+    <p><b>Oje!</b> Wichtel Krümel wollte nur ganz kurz Plätzchen naschen und hat dabei das Tor der Geschenkewerkstatt verriegelt. Den Code hat er natürlich vergessen. In <b>5 Minuten</b> kommt der Weihnachtsmann!</p>
+    <ul>
+      <li>Löst <b>4 Rätsel</b>. Jedes Rätsel schenkt euch ein <b>Code-Symbol</b>.</li>
+      <li><b>Merkt euch die Reihenfolge</b> der Symbole! Krümel ist ein frecher Schneeballwerfer …</li>
+      <li>Wer dran ist, darf antippen. Die anderen dürfen helfen, aber nur flüstern. 🤫</li>
+      <li>Falsche Antwort: <b>−10 Sekunden</b>. Tipp holen: <b>−20 Sekunden</b>.</li>
+    </ul>
+    <div class="row">Wie viele spielen mit?
+      <button class="alt" id="n2">2</button><button class="alt" id="n3">3</button>
+    </div>
+    <div id="names"></div>
+    <div class="row"><button id="startBtn">Abenteuer starten! 🔑</button></div>
+  </div>
+</section>
+
+<section id="play" class="screen">
+  <div class="topbar">
+    <div id="timer">5:00</div>
+    <div class="codebar">Code: <span id="codebar" style="display:flex;gap:8px"></span></div>
+    <div class="row" style="margin:0">
+      <button id="hintBtn" class="gold small">💡 Tipp (−20 s)</button>
+      <button id="mute" class="alt small">🔊</button>
+    </div>
+  </div>
+  <div id="stage"></div>
+</section>
+
+<section id="end" class="screen"><div class="card" id="endcard"></div></section>
+<div id="toast"></div>
+
+<script>
+// ---------- Hilfen ----------
+const $ = s => document.querySelector(s);
+const ri = n => Math.floor(Math.random()*n);
+const pick = a => a[ri(a.length)];
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id)); }
+
+let AC=null, muted=false;
+function tone(f,d,type='sine',when=0,vol=.12){
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime+when;
+    o.type=type; o.frequency.value=f; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+d+.02);
+  } catch(e){}
+}
+const sOk = () => { tone(660,.12,'triangle'); tone(990,.2,'triangle',.1); };
+const sBad = () => tone(150,.3,'square',0,.07);
+const sWin = () => [523,659,784,1047,784,1047].forEach((f,k)=>tone(f,.22,'triangle',k*.14));
+$('#mute').onclick = () => { muted=!muted; $('#mute').textContent = muted?'🔇':'🔊'; };
+
+// ---------- Daten ----------
+const TOTAL = 300;
+const SYMBOLS = ['🔔','⭐','🎄','🍪','🧦','🎁','⛄','🕯️'];
+const WRONG = ['Krümel kichert: Falsch! 😜','Ein Rentier schüttelt den Kopf. 🦌','Fast! Aber eben nur fast.','Der Schneemann runzelt die Stirn. ⛄','Hohoho … nö. 🎅','Die Glocke macht: Bimm-NEIN! 🔔'];
+const WORDS = [['RENTIER','🦌'],['SCHLITTEN','🛷'],['GESCHENK','🎁'],['WICHTEL','🧝'],['KERZE','🕯️'],['GLOCKE','🔔'],['ZIMTSTERN','⭐'],['NIKOLAUS','🎅'],['MANDARINE','🍊'],['LEBKUCHEN','🍪'],['LAMETTA','✨'],['ADVENT','🕯️'],['PINGUIN','🐧'],['SCHNEE','❄️']];
+const LIGHTS = ['⭐','🎄','🔔','🎁','⛄','🍬'];
+const SACK = ['🧸','⚽','🎸','🧦','🍪','🎮','📚','🚂','🎺','🧩','🎲','🥁','🛷','🧣','🍫','🪀','🦆','🎈'];
+const WNAMES = ['Krümel','Flocke','Zimti','Pünktchen','Glitzer','Nuss','Kandis','Schnuppe'];
+const HATS = [{c:'#d62f3a',adj:'rote'},{c:'#1f8a4c',adj:'grüne'},{c:'#2a6fd6',adj:'blaue'}];
+const ITEMS = [{e:'🍪',pos:'einen Keks',neg:'keinen Keks'},{e:'🔔',pos:'eine Glocke',neg:'keine Glocke'},{e:'🧦',pos:'eine Socke',neg:'keine Socke'}];
+const CRIMES = ['Wer hat die Zuckerstange angeknabbert?','Wer hat Rudolphs Nase grün angemalt?','Wer hat die Socken vom Weihnachtsmann versteckt?','Wer hat heimlich alle Plätzchen probiert?','Wer hat Lametta in den Kakao geworfen?','Wer hat dem Schneemann die Möhre geklaut?'];
+const AWARDS = ['Goldene Zuckerstange','Silbernes Glöckchen','Orden der flinken Zipfelmütze','Großes Rentier-Abzeichen','Lebkuchen-Ehrenkrümel','Diamantene Schneeflocke'];
+
+// ---------- Setup ----------
+let nPlayers=2, names=['','',''];
+function renderNames(){
+  $('#n2').classList.toggle('sel', nPlayers===2); $('#n3').classList.toggle('sel', nPlayers===3);
+  let h=''; for (let i=0;i<nPlayers;i++) h += `<div class="namerow">🧝 <input id="name${i}" maxlength="14" placeholder="Name ${i+1}" value="${esc(names[i])}"></div>`;
+  $('#names').innerHTML = h;
+}
+function saveNames(){ for (let i=0;i<nPlayers;i++){ const el=$('#name'+i); if (el) names[i]=el.value.trim(); } }
+$('#n2').onclick = () => { saveNames(); nPlayers=2; renderNames(); };
+$('#n3').onclick = () => { saveNames(); nPlayers=3; renderNames(); };
+$('#startBtn').onclick = () => { saveNames(); startGame(); };
+renderNames();
+
+// ---------- Spielzustand ----------
+let G = null;
+const STATIONS = [wordStation, patternStation, whoStation, memoryStation];
+
+function startGame(){
+  if (G && G.iv) clearInterval(G.iv);
+  G = { players: names.slice(0,nPlayers).map((n,i)=>n||`Wichtel ${i+1}`), time:TOTAL, code:shuffle(SYMBOLS).slice(0,4), found:0,
+        station:0, keyFn:null, hintFn:null, over:false, last:performance.now(), iv:null };
+  renderCodebar();
+  show('play');
+  G.iv = setInterval(tick, 200);
+  runStation();
+}
+
+function tick(){
+  if (G.over) return;
+  const now = performance.now(); G.time -= (now-G.last)/1000; G.last = now;
+  if (G.time<=0){ G.time=0; renderTimer(); lose(); return; }
+  renderTimer();
+}
+function renderTimer(){
+  const s = Math.max(0, Math.ceil(G.time));
+  $('#timer').textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  $('#timer').classList.toggle('hurry', s<=30);
+}
+function penalty(sec, msg){
+  G.time -= sec; sBad();
+  const t = $('#timer'); t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit');
+  toast(`${msg} <span style="color:#d62f3a">−${sec} s</span>`);
+  renderTimer();
+  if (G.time<=0){ G.time=0; lose(); }
+}
+let toastT=null;
+function toast(html){ const t=$('#toast'); t.innerHTML=html; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800); }
+function wrong(){ penalty(10, pick(WRONG)); }
+
+function renderCodebar(snowed){
+  let h=''; for (let k=0;k<4;k++){
+    if (snowed) h += `<div class="slot snowed">❄️</div>`;
+    else h += k<G.found ? `<div class="slot full">${G.code[k]}</div>` : `<div class="slot">?</div>`;
+  }
+  $('#codebar').innerHTML = h;
+}
+
+function setHint(fn){
+  G.hintFn = fn; $('#hintBtn').disabled = !fn;
+}
+$('#hintBtn').onclick = () => {
+  if (!G || G.over || !G.hintFn) return;
+  const fn = G.hintFn; setHint(null);
+  penalty(20, '💡 Tipp gekauft!');
+  fn();
+};
+
+document.addEventListener('keydown', e => {
+  if (!G || G.over || !G.keyFn || e.target.tagName==='INPUT') return;
+  if (G.keyFn(e)) e.preventDefault();
+});
+
+function turnLabel(){ return `🧝 ${esc(G.players[G.station % G.players.length])} ist dran!`; }
+
+function runStation(){
+  G.keyFn = null; setHint(null);
+  if (G.station>=STATIONS.length){ gate(); return; }
+  const box = document.createElement('div'); box.className='card';
+  $('#stage').innerHTML=''; $('#stage').appendChild(box);
+  STATIONS[G.station](box, solved);
+}
+
+function solved(){
+  if (G.over) return;
+  G.keyFn = null; setHint(null); sOk();
+  const sym = G.code[G.found]; G.found++; renderCodebar();
+  $('#stage').innerHTML = `<div class="card"><h2>🎉 Geschafft!</h2>
+    <p>Ihr findet Code-Symbol Nr. ${G.found}:</p><div class="big" style="animation:pop .5s">${sym}</div>
+    <p>Merkt es euch gut. Krümel hat schon einen Schneeball in der Hand … ❄️</p>
+    <div class="row"><button id="nextBtn">Weiter ▶ <kbd>Enter</kbd></button></div></div>`;
+  const go = () => { G.station++; runStation(); };
+  $('#nextBtn').onclick = go;
+  G.keyFn = e => { if (e.key==='Enter'){ go(); return true; } };
+}
+
+// ---------- Rätsel 1: Wortsalat ----------
+function wordStation(box, done){
+  const [w, em] = pick(WORDS);
+  let letters; do { letters = shuffle(w.split('')); } while (letters.join('')===w);
+  let used = letters.map(()=>false), ans = [], locked = false, hinted = false;
+  box.innerHTML = `<div class="turn">${turnLabel()}</div><h2>Rätsel 1: Wortsalat 🥗</h2>
+    <p class="story">Krümel hat das Schild über der Werkstatt-Tür durcheinandergewirbelt. Welches Weihnachtswort steckt dahinter?</p>
+    <div class="wslots" id="wslots"></div><div class="tiles" id="tiles"></div>
+    <div class="row" style="margin-top:4px"><button class="alt small" id="back">⌫ Zurück</button><button class="alt small" id="clear">Alles löschen</button></div>
+    <p style="font-size:.8em;opacity:.7">Buchstaben antippen oder auf der Tastatur tippen</p><div class="hintbox" id="hint"></div>`;
+  function render(){
+    $('#wslots').innerHTML = w.split('').map((_,k)=>`<div class="ws">${k<ans.length?letters[ans[k]]:''}</div>`).join('');
+    $('#tiles').innerHTML = letters.map((l,k)=>`<button class="tile ${used[k]?'used':''}" data-k="${k}">${l}</button>`).join('');
+    box.querySelectorAll('.tile').forEach(b => b.onclick = () => add(+b.dataset.k));
+  }
+  function add(k){
+    if (locked || used[k]) return;
+    used[k]=true; ans.push(k); tone(500+ans.length*40,.06,'triangle'); render();
+    if (ans.length===w.length) check();
+  }
+  function back(){ if (locked || !ans.length) return; used[ans.pop()]=false; render(); }
+  function reset(){ used = letters.map(()=>false); ans=[]; if (hinted){ const k=letters.indexOf(w[0]); used[k]=true; ans.push(k);} render(); }
+  function check(){
+    if (ans.map(k=>letters[k]).join('')===w){ locked=true; setTimeout(done, 400); }
+    else { locked=true; $('#wslots').classList.add('shake'); wrong(); setTimeout(()=>{ $('#wslots').classList.remove('shake'); locked=false; reset(); }, 700); }
+  }
+  $('#back').onclick = back; $('#clear').onclick = reset;
+  G.keyFn = e => {
+    if (e.key==='Backspace'){ back(); return true; }
+    const L = e.key.toUpperCase();
+    if (L.length===1 && /[A-ZÄÖÜ]/.test(L)){
+      const k = letters.findIndex((l,i)=>l===L && !used[i]);
+      if (k>=0) add(k);
+      return true;
+    }
+  };
+  setHint(() => { hinted=true; $('#hint').innerHTML = `💡 Das Wort passt zu <span style="font-size:1.6em">${em}</span> und beginnt mit <b>${w[0]}</b>.`; reset(); });
+  render();
+}
+
+// ---------- Rätsel 2: Lichterkette ----------
+function patternStation(box, done){
+  let round = 0;
+  const easy = ['ABC','AAB','ABB'], hard = ['AABB','ABCB','ABAC','ABBC'];
+  function next(){
+    const t = round===0 ? pick(easy) : pick(hard);
+    const letters = [...new Set(t.split(''))];
+    const syms = shuffle(LIGHTS).slice(0, letters.length);
+    const map = {}; letters.forEach((l,k)=>map[l]=syms[k]);
+    const n = t.length*2 + (t.length<=3 ? 1 : 0);
+    const seq = []; for (let k=0;k<n;k++) seq.push(map[t[k%t.length]]);
+    const answer = map[t[n%t.length]];
+    const opts = shuffle([answer, ...shuffle(LIGHTS.filter(s=>s!==answer)).slice(0,3)]);
+    box.innerHTML = `<div class="turn">${turnLabel()}</div><h2>Rätsel 2: Die verrückte Lichterkette 💡 (${round+1}/2)</h2>
+      <p class="story">Die Lichterkette blinkt in einem Muster. Welches Licht kommt als Nächstes?</p>
+      <div class="lights" id="lights">${seq.map(s=>`<span>${s}</span>`).join('')}<span class="q">?</span></div>
+      <div class="opts">${opts.map((o,k)=>`<button class="opt" data-k="${k}"><kbd>${k+1}</kbd>${o}</button>`).join('')}</div>
+      <div class="hintbox" id="hint"></div>`;
+    const choose = k => {
+      const b = box.querySelectorAll('.opt')[k]; if (!b || b.disabled) return;
+      if (opts[k]===answer){ sOk(); round++; if (round<2) setTimeout(next, 500); else setTimeout(done, 400); }
+      else { b.disabled = true; wrong(); }
+    };
+    box.querySelectorAll('.opt').forEach(b => b.onclick = () => choose(+b.dataset.k));
+    G.keyFn = e => { const k = +e.key-1; if (k>=0 && k<4){ choose(k); return true; } };
+    if (G.hintFn !== false) setHint(() => {
+      $('#hint').textContent = `💡 Das Muster wiederholt sich alle ${t.length} Lichter.`;
+      box.querySelectorAll('#lights span').forEach((s,k)=>{ if (k<t.length) s.classList.add('unit'); });
+    });
+  }
+  next();
+}
+
+// ---------- Rätsel 3: Wer war's? ----------
+function genWho(){
+  for (let tries=0; tries<400; tries++){
+    const sus = [];
+    while (sus.length<4){
+      const s = {hat:ri(3), gl:Math.random()<.5, bd:Math.random()<.5, it:ri(3)};
+      if (!sus.some(o=>o.hat===s.hat&&o.gl===s.gl&&o.bd===s.bd&&o.it===s.it)) sus.push(s);
+    }
+    const c = ri(4), cu = sus[c], clues = [];
+    clues.push({t:`hat eine ${HATS[cu.hat].adj} Mütze.`, f:s=>s.hat===cu.hat});
+    for (let h=0;h<3;h++) if (h!==cu.hat) clues.push({t:`hat keine ${HATS[h].adj} Mütze.`, f:s=>s.hat!==h});
+    clues.push(cu.gl ? {t:'trägt eine Brille.', f:s=>s.gl} : {t:'trägt keine Brille.', f:s=>!s.gl});
+    clues.push(cu.bd ? {t:'hat einen Bart.', f:s=>s.bd} : {t:'hat keinen Bart.', f:s=>!s.bd});
+    clues.push({t:`hält ${ITEMS[cu.it].pos} in der Hand.`, f:s=>s.it===cu.it});
+    for (let h=0;h<3;h++) if (h!==cu.it) clues.push({t:`hält ${ITEMS[h].neg} in der Hand.`, f:s=>s.it!==h});
+    const count = set => sus.filter(s=>set.every(cl=>cl.f(s))).length;
+    const weak = clues.filter(cl => count([cl])>1);
+    const cands = [];
+    for (let a=0;a<weak.length;a++) for (let b=a+1;b<weak.length;b++) if (count([weak[a],weak[b]])===1) cands.push([weak[a],weak[b]]);
+    if (!cands.length) for (let a=0;a<weak.length;a++) for (let b=a+1;b<weak.length;b++) for (let d=b+1;d<weak.length;d++)
+      if (count([weak[a],weak[b],weak[d]])===1) cands.push([weak[a],weak[b],weak[d]]);
+    if (cands.length) return {sus, c, clues:shuffle(pick(cands)), names:shuffle(WNAMES).slice(0,4)};
+  }
+}
+function wichtelSVG(s){
+  return `<svg viewBox="0 0 100 130">
+    <rect x="30" y="82" width="40" height="40" rx="10" fill="#7b4a2a"/><rect x="30" y="100" width="40" height="5" fill="#3b2412"/>
+    <polygon points="29,62 16,48 31,54" fill="#f2c8a0"/><polygon points="71,62 84,48 69,54" fill="#f2c8a0"/>
+    <circle cx="50" cy="62" r="22" fill="#f6d2b0"/>
+    <circle cx="35" cy="68" r="4" fill="#f4a3a3" opacity=".7"/><circle cx="65" cy="68" r="4" fill="#f4a3a3" opacity=".7"/>
+    <path d="M43 73 Q50 79 57 73" stroke="#7a3b2e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    ${s.bd ? '<path d="M29 64 Q31 98 50 102 Q69 98 71 64 Q62 78 50 76 Q38 78 29 64Z" fill="#fff" stroke="#ccc"/>' : ''}
+    <circle cx="42" cy="60" r="3" fill="#222"/><circle cx="58" cy="60" r="3" fill="#222"/>
+    <circle cx="50" cy="67" r="3.5" fill="#e8907a"/>
+    ${s.gl ? '<g fill="none" stroke="#222" stroke-width="2.5"><circle cx="42" cy="60" r="7.5"/><circle cx="58" cy="60" r="7.5"/><path d="M49.5 60h1"/></g>' : ''}
+    <path d="M25 50 Q50 40 75 50 L64 6 Z" fill="${HATS[s.hat].c}"/>
+    <rect x="24" y="45" width="52" height="9" rx="4.5" fill="#fff"/><circle cx="64" cy="6" r="6" fill="#fff"/>
+    <text x="82" y="118" font-size="24" text-anchor="middle">${ITEMS[s.it].e}</text>
+  </svg>`;
+}
+function whoStation(box, done){
+  const P = genWho(), crime = pick(CRIMES);
+  box.innerHTML = `<div class="turn">${turnLabel()}</div><h2>Rätsel 3: Wer war's? 🔍</h2>
+    <p class="story" style="margin-bottom:.3em"><b>${crime}</b> Die Spuren verraten es:</p>
+    <div class="clues">${P.clues.map(c=>`<div>👣 Wer es war, ${c.t}</div>`).join('')}</div>
+    <div class="suspects">${P.sus.map((s,k)=>`<button class="sus" data-k="${k}"><kbd>${k+1}</kbd>${wichtelSVG(s)}<div class="nm">${P.names[k]}</div></button>`).join('')}</div>
+    <div class="hintbox" id="hint"></div>`;
+  const choose = k => {
+    const b = box.querySelectorAll('.sus')[k]; if (!b || b.disabled) return;
+    if (k===P.c){ toast(`Erwischt! ${P.names[k]} grinst verlegen. 😅`); setTimeout(done, 900); G.keyFn=null; }
+    else { b.disabled = true; b.classList.add('out'); wrong(); }
+  };
+  box.querySelectorAll('.sus').forEach(b => b.onclick = () => choose(+b.dataset.k));
+  G.keyFn = e => { const k = +e.key-1; if (k>=0 && k<4){ choose(k); return true; } };
+  setHint(() => {
+    const inn = [...box.querySelectorAll('.sus')].filter((b,k)=>k!==P.c && !b.disabled);
+    const b = pick(inn); if (b){ b.disabled=true; b.classList.add('out'); }
+    $('#hint').textContent = '💡 Ein Wichtel hat ein Alibi: Er war die ganze Zeit beim Rentier-Füttern.';
+  });
+}
+
+// ---------- Rätsel 4: Geschenkesack ----------
+function memoryStation(box, done){
+  const pool = shuffle(SACK), inSack = pool.slice(0,6), missing = inSack[ri(6)];
+  const opts = shuffle([missing, ...pool.slice(6,9)]);
+  box.innerHTML = `<div class="turn">${turnLabel()}</div><h2>Rätsel 4: Krümels Geschenkesack 🎒</h2>
+    <p class="story">Krümel öffnet seinen Sack nur für <b>5 Sekunden</b>. Guckt genau hin! Danach nimmt er heimlich etwas heraus.</p>
+    <div class="row"><button id="peek">Sack öffnen 👀 <kbd>Enter</kbd></button></div>`;
+  const peek = () => {
+    G.keyFn = null;
+    box.innerHTML = `<h2>👀 Guckt genau hin!</h2><div class="sack">${inSack.map(s=>`<span>${s}</span>`).join('')}</div><div class="bar"><div id="pb"></div></div>`;
+    const pb = $('#pb'); pb.style.transition='width 5s linear'; requestAnimationFrame(()=>requestAnimationFrame(()=>pb.style.width='0%'));
+    setTimeout(ask, 5000);
+  };
+  const ask = () => {
+    if (G.over) return;
+    const rest = shuffle(inSack.filter(s=>s!==missing));
+    box.innerHTML = `<div class="turn">${turnLabel()}</div><h2>Was fehlt? 🤔</h2>
+      <p class="story">Krümel hat eine Sache herausgenommen und alles durcheinandergeschüttelt.</p>
+      <div class="sack">${rest.map(s=>`<span>${s}</span>`).join('')}<span style="opacity:.3">❓</span></div>
+      <div class="opts">${opts.map((o,k)=>`<button class="opt" data-k="${k}"><kbd>${k+1}</kbd>${o}</button>`).join('')}</div>
+      <div class="hintbox" id="hint"></div>`;
+    const choose = k => {
+      const b = box.querySelectorAll('.opt')[k]; if (!b || b.disabled) return;
+      if (opts[k]===missing){ G.keyFn=null; done(); } else { b.disabled = true; wrong(); }
+    };
+    box.querySelectorAll('.opt').forEach(b => b.onclick = () => choose(+b.dataset.k));
+    G.keyFn = e => { const k = +e.key-1; if (k>=0 && k<4){ choose(k); return true; } };
+    setHint(() => {
+      let n=0; box.querySelectorAll('.opt').forEach((b,k)=>{ if (opts[k]!==missing && !b.disabled && n<2){ b.disabled=true; n++; } });
+      $('#hint').textContent = '💡 Zwei falsche Antworten sind weg!';
+    });
+  };
+  $('#peek').onclick = peek;
+  G.keyFn = e => { if (e.key==='Enter'){ peek(); return true; } };
+}
+
+// ---------- Das Tor ----------
+function gate(){
+  renderCodebar(true);
+  const btnSyms = shuffle(SYMBOLS); let entry = [];
+  const box = document.createElement('div'); box.className='card';
+  $('#stage').innerHTML=''; $('#stage').appendChild(box);
+  box.innerHTML = `<div class="turn">🧝 Alle zusammen!</div><h2>Das große Werkstatt-Tor 🚪</h2>
+    <p class="story"><b>Platsch!</b> Krümel hat einen Schneeball auf eure Code-Leiste geworfen. ❄️ Gebt die 4 Symbole in der richtigen Reihenfolge ein!</p>
+    <div class="gate">🚪🔒</div>
+    <div class="gslots" id="gslots"></div>
+    <div class="symbtns">${btnSyms.map((s,k)=>`<button data-k="${k}">${s}</button>`).join('')}</div>
+    <div class="row"><button class="alt small" id="gclear">⌫ Löschen</button><button class="gold small" id="spick">👀 Schnee wegwischen (−30 s)</button></div>`;
+  function render(){ $('#gslots').innerHTML = [0,1,2,3].map(k=>`<div class="slot ${k<entry.length?'full':''}">${entry[k]||''}</div>`).join(''); }
+  function add(s){
+    if (entry.length>=4) return;
+    entry.push(s); tone(400+entry.length*80,.08,'triangle'); render();
+    if (entry.length===4){
+      if (entry.join('')===G.code.join('')) setTimeout(win, 300);
+      else { $('#gslots').classList.add('shake'); penalty(15, 'Das Tor rüttelt, bleibt aber zu! 🔒'); setTimeout(()=>{ $('#gslots').classList.remove('shake'); entry=[]; render(); }, 700); }
+    }
+  }
+  box.querySelectorAll('.symbtns button').forEach(b => b.onclick = () => add(btnSyms[+b.dataset.k]));
+  $('#gclear').onclick = () => { entry.pop(); render(); };
+  $('#spick').onclick = () => {
+    if (G.over) return;
+    penalty(30, 'Schnee weggewischt! 🧤');
+    renderCodebar(); setTimeout(()=>{ if (!G.over) renderCodebar(true); }, 2500);
+  };
+  G.keyFn = e => { if (e.key==='Backspace'){ entry.pop(); render(); return true; } };
+  render();
+}
+
+// ---------- Ende ----------
+function finish(){ G.over = true; clearInterval(G.iv); G.keyFn=null; setHint(null); }
+function win(){
+  if (G.over) return; finish(); sWin(); confetti();
+  const s = Math.ceil(G.time), awards = shuffle(AWARDS);
+  $('#endcard').innerHTML = `<div class="big">🎉🚪🎅</div><h2>Das Tor ist offen!</h2>
+    <p>Der Weihnachtsmann stapft herein, sieht die Werkstatt und ruft: <i>„Hohoho, alles pünktlich fertig!“</i> Krümel versteckt sich hinter einem Paket.</p>
+    <p>Restzeit: <b>${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</b></p>
+    <div class="diploma"><b>📜 Wichtel-Diplom</b>${G.players.map((p,k)=>`<div>🏅 <b>${esc(p)}</b>: ${awards[k]}</div>`).join('')}</div>
+    <div class="row"><button id="again">Nochmal spielen 🔁</button><button class="alt" id="newp">Andere Namen</button></div>`;
+  bindEnd(); show('end');
+}
+function lose(){
+  if (G.over) return; finish(); sBad();
+  $('#endcard').innerHTML = `<div class="big">⏰🎅</div><h2>Zeit um!</h2>
+    <p>Der Weihnachtsmann steht vor verschlossenem Tor und muss durch den Schornstein klettern. Jetzt ist sein Mantel voller Ruß und er niest dreimal. Hatschi! 🤧</p>
+    <p>Ihr hattet ${G.found} von 4 Code-Symbolen.</p>
+    <div class="row"><button id="again">Nochmal versuchen 🔁</button><button class="alt" id="newp">Andere Namen</button></div>`;
+  bindEnd(); show('end');
+}
+function bindEnd(){ $('#again').onclick = startGame; $('#newp').onclick = () => { renderNames(); show('setup'); }; }
+
+// ---------- Konfetti & Schnee ----------
+function confetti(){
+  const c=$('#confetti'), x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
+  const cols=['#d62f3a','#1f8a4c','#ffd36e','#fff','#2a6fd6'];
+  const p = Array.from({length:160},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height,vx:Math.random()*2-1,vy:2+Math.random()*3,s:5+Math.random()*7,c:pick(cols),r:Math.random()*6}));
+  let t=0; (function d(){ x.clearRect(0,0,c.width,c.height);
+    for (const q of p){ q.x+=q.vx; q.y+=q.vy; q.r+=.1; x.save(); x.translate(q.x,q.y); x.rotate(q.r); x.fillStyle=q.c; x.fillRect(-q.s/2,-q.s/4,q.s,q.s/2); x.restore(); }
+    if (++t<260) requestAnimationFrame(d); else x.clearRect(0,0,c.width,c.height); })();
+}
+(function(){
+  const c=$('#snow'), x=c.getContext('2d'); let f=[];
+  function rs(){ c.width=innerWidth; c.height=innerHeight; }
+  addEventListener('resize', rs); rs();
+  for (let i=0;i<70;i++) f.push({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*3,s:.3+Math.random(),w:Math.random()*6});
+  (function d(){ x.clearRect(0,0,c.width,c.height); x.fillStyle='rgba(255,255,255,.7)';
+    for (const p of f){ p.y+=p.s; p.w+=.02; p.x+=Math.sin(p.w)*.4; if (p.y>c.height){p.y=-5;p.x=Math.random()*c.width;} x.beginPath(); x.arc(p.x,p.y,p.r,0,7); x.fill(); }
+    requestAnimationFrame(d); })();
+})();
+</script>
+</body>
+</html>
